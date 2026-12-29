@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
 
 from .config import USER_AGENT
@@ -31,19 +32,55 @@ def fetch_typefit() -> list[tuple[str, str]]:
         return []
 
 
-def fetch_stoic_quotes(count: int = 10) -> list[tuple[str, str]]:
-    """Random Stoic quotes from the stoic-quotes.com feed (the 'daily stoic' API)."""
-    try:
-        data = _get_json(f"https://stoic-quotes.com/api/quotes", timeout=10)
-        return [(item.get("text"), item.get("author")) for item in data if item.get("text")]
-    except Exception:
-        return []
+def fetch_stoic_quotes(count: int = 2) -> list[tuple[str, str]]:
+    """Classical Stoic quotes ('daily stoic' style feeds).
+
+    Primary feed: onestoicquote.com — the day's quote for recent UTC days
+    (classical Stoics only, quotes flagged disputed/misattributed skipped).
+    Fallback: stoic.tekloon.net (one random quote per call).
+    """
+    out: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def remember(text, author):
+        text = re.sub(r"[@#]\s*$", "", (text or "").strip()).strip()
+        if text and text not in seen:
+            seen.add(text)
+            out.append((text, author or "Stoic"))
+
+    import datetime
+
+    today = datetime.date.today()
+    for days_back in range(7):
+        if len(out) >= count:
+            break
+        day = (today - datetime.timedelta(days=days_back)).isoformat()
+        try:
+            item = _get_json(
+                f"https://www.onestoicquote.com/api/quote?date={day}", timeout=10
+            )
+        except Exception:
+            continue
+        status = (item.get("source") or {}).get("status", "unverified")
+        if status in ("disputed", "misattributed"):
+            continue
+        remember(item.get("quote"), item.get("author"))
+    for _ in range(count * 2):
+        if len(out) >= count:
+            break
+        try:
+            item = _get_json("https://stoic.tekloon.net/stoic-quote", timeout=10)
+            data = item.get("data", {})
+            remember(data.get("quote"), data.get("author"))
+        except Exception:
+            break
+    return out
 
 
 def fetch_stoic_api() -> tuple[str, str] | None:
-    """Last-resort fallback from a stoic-quotes endpoint."""
+    """Last-resort fallback: today's quote from onestoicquote.com."""
     try:
-        data = _get_json("https://stoic-quotes.com/api/quote", timeout=5)
-        return (data.get("text"), data.get("author"))
+        data = _get_json("https://www.onestoicquote.com/api/quote", timeout=5)
+        return (data.get("quote"), data.get("author") or "Stoic")
     except Exception:
         return None
