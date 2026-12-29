@@ -24,28 +24,58 @@ META_MARKERS = re.compile(
     r"motto of|parerga|§|translated\b|\bvol\.?\s*\d|\binterview\b|hays translation|"
     r"\btrans\.\b|,\s*ch\.?\s*\d|"
     r"\bpp\.\s*\d|\bno\.\s*\d{1,4}\b|,\s*in\s+[A-Z]|\bp\.\s*\d{1,4}\s*$|"
-    r"essay on\s+[\"“'‘]|\([^)]*translation\)|"
+    r"variant translation|as quoted in|essay on\s+[\"“'‘]|\([^)]*translation\)|"
     r"\(\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+"
     r"(18|19|20)\d{2}\s*\)",
     re.IGNORECASE,
+)
+# A parenthesized or bracketed group containing a year is a citation date:
+# [1908], (London, 1910), (1 October 1945), (1920). Genuine quotes rarely
+# contain parenthetical years, so this also filters day-first/bracketed dates.
+CITATION_DATE = re.compile(r"[\[(][^\])]*\b(?:18|19|20)\d{2}\b[^\])]*[\])]")
+# Venue names following a quoted title are bibliography listings, not quotes:
+# '"Some Essay," The New York Times Magazine (19 March 1950)'.
+VENUE_CITATION = re.compile(
+    r"\bLecture,|\bpublished in\b|(?:in|at)\s+(?:the\s+)?[A-Z][\w'’]*"
+    r"(?:\s+[A-Z][\w'’]*)*\s+"
+    r"(Magazine|Times|Bulletin|Review|Journal|Scientist|Society|Guardian|"
+    r"Weekly|Post|Herald|Daily|Gazette|Tribune|Courier|Press)\b"
 )
 SOURCE_PREFIX = re.compile(
     r"^(vol(um|\.)?\s*\d|chapter|ch\.\s*\d|part\s*\d|§|book\s*\d|epigraph)", re.IGNORECASE
 )
 PAREN_YEAR = re.compile(r"\(\s*(18|19|20)\d{2}")
 
+# Top-level sections whose content should never be selected as quotes.
+SKIP_SECTIONS = re.compile(
+    r"misattributed|disputed|quotes about|\babout\b|external links|see also|"
+    r"references|further reading|bibliography|\bnotes\b|\bworks\b|"
+    r"publications|\bsources\b|\blink\b",
+    re.IGNORECASE,
+)
+HEADING = re.compile(r"^(=+)(.*?)(=+)$")
+# A work subheading like === ''The Trial'' (1920) === or === Youth ===.
+YEAR_HEADING = re.compile(r"\([^)]*\b(?:18|19|20)\d{2}\b[^)]*\)")
+
 
 def clean_markup(text: str) -> str:
     """Strip wikitext markup from a line, keeping the readable text."""
     text = re.sub(r"<[^>]+>", "", text)
     text = text.replace("'''", "").replace("''", "")
+    text = re.sub(r"\[(?:https?|ftp)://[^\s\]]+(?:\s+([^\]]+))?\]", r"\1", text)
     text = WIKILINK.sub(r"\1", text)
     text = text.replace("&nbsp;", " ").replace("&quot;", '"').replace("&#39;", "'")
     return re.sub(r"\s+", " ", text).strip()
 
 
-def fetch_wikiquote_quotes(title: str, lang: str = "en", delay: float = 0.6) -> list[str]:
-    """Fetch a page's wikitext from a Wikiquote edition and parse quote lines."""
+def fetch_wikiquote_quotes(
+    title: str, lang: str = "en", delay: float = 0.6
+) -> list[tuple[str, str | None]]:
+    """Fetch a page's wikitext and parse quote lines.
+
+    Returns ``(text, work)`` pairs; ``work`` is the nearest cited work
+    subheading (e.g. ``The Trial (1920)``) when the page provides one.
+    """
     params = urllib.parse.urlencode(
         {
             "action": "query",
@@ -80,19 +110,42 @@ def fetch_wikiquote_quotes(title: str, lang: str = "en", delay: float = 0.6) -> 
     wikitext = page["revisions"][0]["slots"]["main"]["*"]
     if lang == "en":
         return parse_en_quotes(wikitext, author=title)
-    return parse_cjk_quotes(wikitext)
+    return [(q, None) for q in parse_cjk_quotes(wikitext)]
 
 
-def parse_en_quotes(wikitext: str, author: str = "") -> list[str]:
-    """Extract plausible English quote lines from a Wikiquote page."""
+def parse_en_quotes(
+    wikitext: str, author: str = ""
+) -> list[tuple[str, str | None]]:
+    """Extract plausible English quote lines from a Wikiquote page.
+
+    Skips whole sections that never contain selectable quotes
+    (Misattributed, Quotes about X, references, ...) and attaches the
+    nearest work subheading as context when one exists.
+    """
     surname = author.strip().split()[-1] if author.strip() else ""
     quotes = []
     seen = set()
+    section = ""
+    work: str | None = None
     for raw in wikitext.split("\n"):
         line = raw.strip()
+        if line.startswith("="):
+            m = HEADING.match(line)
+            if m and len(m.group(1)) == len(m.group(3)):
+                name = m.group(2).strip()
+                if len(m.group(1)) == 2:  # top-level section resets context
+                    section = name
+                    work = None
+                elif "''" in name or YEAR_HEADING.search(name):
+                    work = clean_markup(name)
+            continue
         if not line.startswith("*"):
             continue
+        if SKIP_SECTIONS.search(section):
+            continue
         if "{{" in line or "[[File:" in line or META_MARKERS.search(line):
+            continue
+        if VENUE_CITATION.search(line):
             continue
         content = clean_markup(line.lstrip("*").strip())
         if not content:
@@ -107,6 +160,8 @@ def parse_en_quotes(wikitext: str, author: str = "") -> list[str]:
             continue
         if SOURCE_PREFIX.match(content) or PAREN_YEAR.search(content):
             continue
+        if CITATION_DATE.search(content):
+            continue
         # A quoted span with almost nothing around it is a title/citation.
         outside = re.sub(r'["“][^"”]*["”]', "", content)
         outside = re.sub(r"[^\w]", "", outside)
@@ -120,7 +175,7 @@ def parse_en_quotes(wikitext: str, author: str = "") -> list[str]:
         if key in seen:
             continue
         seen.add(key)
-        quotes.append(content)
+        quotes.append((content, work))
     return quotes
 
 

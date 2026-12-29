@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
         tf_want = min(1, count - stoic_want - zq_want)
 
         base = len(pool)
-        add_capped(feeds.fetch_stoic_quotes(), "stoic-quotes.com", stoic_want)
+        add_capped(feeds.fetch_stoic_quotes(), "Stoic feed", stoic_want)
         guaranteed += pool[base:]
         print(f"  [ok] Stoic API: {len(pool) - base}/{stoic_want} reserved", file=sys.stderr)
 
@@ -117,7 +117,10 @@ def main(argv: list[str] | None = None) -> int:
         except (urllib.error.HTTPError, urllib.error.URLError, OSError, KeyError, json.JSONDecodeError):
             quotes = []
         if quotes:
-            add_capped(list(zip(quotes, [author] * len(quotes))), "Wikiquote (EN)", cap=3)
+            labeled = [
+                (text, f"{author} · {work}" if work else author) for text, work in quotes
+            ]
+            add_capped(labeled, "Wikiquote (EN)", cap=3)
             print(f"  [ok] EN {author}: {len(quotes)} quotes", file=sys.stderr)
         else:
             print(f"  [--] EN {author}: no quotes", file=sys.stderr)
@@ -137,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
                 time.sleep(REQUEST_DELAY)
                 continue
             translated = []
-            for _q in random.sample(raw, min(3, len(raw))):
+            for _q, _work in random.sample(raw, min(3, len(raw))):
                 tr = wikiquote.translate(_q, code)
                 if tr and len(tr) >= 15:
                     translated.append((tr, english))
