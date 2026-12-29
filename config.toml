@@ -24,8 +24,10 @@ margin_right = 4
 enabled = true
 quota = 2
 # Rotate across these adapters; each contributes at most 1 quote per run.
-# Available: humanconcepts, dhammapada, tao, bible, quran
-adapters = ["humanconcepts", "dhammapada", "tao", "bible", "quran"]
+# Available: humanconcepts, dhammapada, tao, bible, quran,
+#            gita, rigveda, yogasutra, satanism
+adapters = ["humanconcepts", "dhammapada", "tao", "bible", "quran",
+            "gita", "rigveda", "yogasutra", "satanism"]
 
 [authors.en]
 # English Wikiquote thinkers (the surname is used to skip "Quotes about X" sections).
@@ -61,6 +63,9 @@ names = [
     "Hermann Hesse",
     "Jorge Luis Borges",
     "Alan Watts",
+
+    # Left-Hand Path (LaVey quotes via Wikiquote)
+    "Anton LaVey",
 ]
 
 

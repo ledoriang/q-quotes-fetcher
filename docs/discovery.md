@@ -65,6 +65,30 @@ Verified response shape (`/quotes/random`):
 | --- | --- | --- |
 | Sefaria | `GET https://www.sefaria.org/api/v3/texts/{ref}?version=english` | Verified: `Proverbs.3.5`. Ref format `Genesis.1.1`, `Berakhot.2a`. **License nuance:** default English versions can be CC-BY-NC — check `versions[].license`; use public-domain translations (JPS 1917, etc.). Be polite: single refs, not bulk crawling (bulk export exists). |
 
+### Sanskrit poetry & yoga (added 2026-12-29, wired in)
+
+| Source | Endpoint | Notes |
+| --- | --- | --- |
+| Vedic Scriptures library | `GET https://vedicscriptures.github.io/{collection}/{c}/{v}/` | Keyless, no rate limit. Collections: bhagavad-gita (18×700), upanishads (108 works), rigveda/yajurveda/samaveda/atharvaveda. Gita ships ~9 English translations per verse (`siva.et`, `purohit.et`, … — note the `2.47 ` verse-prefix in the field). Rigveda hymns carry `translations.en` (Griffith, public domain) — real Sanskrit poetry with meter. **Upanishads & other Vedas are Sanskrit/IAST only** — would need MyMemory translation (like the CJK path) to use. |
+| Verba-IPSA Yoga Sutras | `GET https://verbaipsa.org/api/v1/sanskrit/yogasutra/{pada}.{n}.sanskrit-woods-1914.json` | Keyless, Public Domain Mark. 195 sutras, 4 padas. English text in `wortlaut` (J.H. Woods 1914, public domain). Sanskrit editions (Āgāśe 1904) + German (Deussen) alongside. |
+
+Rejected: Mantrilo (needs API key), WideGita (returned empty fields),
+hatha.es yoga corpus (no plain REST endpoint found).
+
+### Satanism (added 2026-12-29, wired in)
+
+No keyless **API** exists for Satanic texts. Two practical routes, both wired:
+
+1. **The Satanic Temple — seven fundamental tenets**: static adapter
+   (`fetch_satanic_tenets`) with the 7 tenets embedded, labelled
+   `The Satanic Temple · Tenet {I..VII}`. Published freely at
+   thesatanictemple.com; verified against the live page.
+2. **Anton LaVey via Wikiquote**: `Anton LaVey` added to `config.toml`
+   `[authors.en]` — the existing Wikiquote parser serves his quotes
+   (Satanic Bible excerpts, Eleven Satanic Rules) with zero new code.
+
+Rejected: Satanic Bible APIs (none keyless; the book itself is © 1969).
+
 ## Dead / rejected during discovery
 
 | Source | Status | Evidence |

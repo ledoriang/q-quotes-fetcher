@@ -6,6 +6,25 @@ go on top; keep each entry to: **what / why / commit**.
 
 ## Decisions
 
+### 2026-12-29 · Sanskrit/yoga + Satanism sources wired in
+- Discovery answer to "Sanskrit poetry, yoga texts, Satanism?": **yes** for the
+  first two, **no API** for Satanism — implemented as static/curated adapters.
+- **vedicscriptures.github.io** (keyless): `fetch_gita` (Sivananda English,
+  `siva.et`, verse-number prefix stripped, retry-once for transient timeouts)
+  and `fetch_rigveda` (Griffith English `translations.en` — real Sanskrit
+  poetry with meter). Upanishads/Vedas other than Rigveda are Sanskrit-only —
+  deferred (would need MyMemory translation).
+- **verbaipsa.org**: `fetch_yoga_sutra` — Woods 1914 English (`wortlaut`),
+  Public Domain Mark, 195 sutras over 4 padas (API count, not 196).
+- **Satanism**: no keyless API exists; Satanic Bible is © 1969. Wired two
+  routes instead: (a) static `fetch_satanic_tenets` — TST's seven tenets,
+  embedded + verified against the live site; (b) `Anton LaVey` added to
+  config `[authors.en]` — LaVey quotes flow through the existing Wikiquote
+  parser with zero new code.
+- Rejected & logged in status.md: mantrilo (keyed), widegita (empty fields),
+  hatha.es (no plain REST endpoint).
+- Adapter rotation pool now 9; config default adapters list updated.
+
 ### 2026-12-29 · Iteration 2 shipped: SQLite cooldown + scripture slots (Phases 1–3)
 - Open questions from the plan resolved by user: file-mtime legacy import;
   global 180-day cooldown; archaic English accepted.

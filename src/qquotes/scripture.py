@@ -8,6 +8,7 @@ Wikiquote work-attribution format.
 from __future__ import annotations
 
 import random
+import re
 
 from .feeds import _get_json
 
@@ -41,6 +42,29 @@ BIBLE_BOOKS = {
 # Qur'an surahs with strong moral/reflection content.
 QURAN_SURAHS = [2, 3, 13, 14, 18, 19, 22, 24, 25, 31, 36, 39, 45, 46, 55, 57,
                 59, 67, 76, 90, 91, 93, 94, 103, 107, 112]
+
+# Bhagavad Gita chapter -> verse count (18 chapters, 700 verses).
+GITA_CHAPTERS = [47, 72, 43, 42, 29, 47, 30, 28, 55, 54,
+                 55, 20, 35, 27, 20, 78, 66, 47]
+
+# Rigveda mandala -> hymn (sukta) count (10 mandalas).
+RIGVEDA_MANDALAS = [191, 43, 62, 58, 87, 75, 104, 103, 114, 191]
+
+# Yoga Sutras: pada -> sutra count (4 padas; API serves 195 stelle).
+YOGA_PADAS = [51, 55, 56, 34]
+
+# The Satanic Temple's seven fundamental tenets (published at
+# thesatanictemple.com, freely quotable with attribution).
+SATANIC_TENETS = [
+    "One should strive to act with compassion and empathy toward all creatures in accordance with reason.",
+    "The struggle for justice is an ongoing and necessary pursuit that should prevail over laws and institutions.",
+    "One's body is inviolable, subject to one's own will alone.",
+    "The freedoms of others should be respected, including the freedom to offend. To willfully and unjustly encroach upon the freedoms of another is to forgo one's own.",
+    "Beliefs should conform to one's best scientific understanding of the world. One should take care never to distort scientific facts to fit one's beliefs.",
+    "People are fallible. If one makes a mistake, one should do one's best to rectify it and resolve any harm that might have been caused.",
+    "Every tenet is a guiding principle designed to inspire nobility in action and thought. The spirit of compassion, wisdom, and justice should always prevail over the written or spoken word.",
+]
+_ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"]
 
 
 def fetch_humanconcepts() -> list[tuple[str, str]]:
@@ -143,6 +167,77 @@ def fetch_quran(edition: str = "en.sahih") -> list[tuple[str, str]]:
     return out
 
 
+def fetch_gita() -> list[tuple[str, str]]:
+    """A random Bhagavad Gita verse (English: Swami Sivananda; fallback
+    Purohit Swami), Sanskrit original + transliteration at vedicscriptures."""
+    ch = random.randint(1, len(GITA_CHAPTERS))
+    verse = random.randint(1, GITA_CHAPTERS[ch - 1])
+    en = ""
+    for _ in range(2):  # transient timeouts happen; retry once
+        try:
+            data = _get_json(
+                f"https://vedicscriptures.github.io/bhagavad-gita/{ch}/{verse}/",
+                timeout=15,
+            )
+        except Exception:
+            continue
+        en = ((data.get("siva") or {}).get("et")
+              or (data.get("purohit") or {}).get("et") or "").strip()
+        en = re.sub(r"^\d+\.\d+\s+", "", en)  # drop the "2.47 " field prefix
+        if en:
+            break
+    if not 30 <= len(en) <= 400:
+        return []
+    return [(en, f"Vyasa (tr. Sivananda) · Bhagavad Gita {ch}:{verse}")]
+
+
+def fetch_rigveda() -> list[tuple[str, str]]:
+    """A random Rigveda mantra (English: Griffith, public domain)."""
+    mandala = random.randint(1, len(RIGVEDA_MANDALAS))
+    sukta = random.randint(1, RIGVEDA_MANDALAS[mandala - 1])
+    try:
+        data = _get_json(
+            f"https://vedicscriptures.github.io/rigveda/{mandala}/{sukta}/",
+            timeout=15,
+        )
+    except Exception:
+        return []
+    mantras = data if isinstance(data, list) else data.get("mantras") or []
+    out = []
+    for m in mantras:
+        en = ((m.get("translations") or {}).get("en") or "").strip()
+        num = m.get("number")
+        if 25 <= len(en) <= 400:
+            out.append((en, f"Rigveda {mandala}.{sukta}.{num} (tr. Griffith)"))
+    return out
+
+
+def fetch_yoga_sutra() -> list[tuple[str, str]]:
+    """A random Yoga Sutra (English: J.H. Woods 1914, public domain, via
+    verbaipsa.org). The API serves 195 sutras across four padas."""
+    pada = random.randint(1, 4)
+    n = random.randint(1, YOGA_PADAS[pada - 1])
+    try:
+        data = _get_json(
+            f"https://verbaipsa.org/api/v1/sanskrit/yogasutra/"
+            f"{pada}.{n}.sanskrit-woods-1914.json",
+            timeout=15,
+        )
+    except Exception:
+        return []
+    text = (data.get("wortlaut") or "").strip()
+    if not 25 <= len(text) <= 400:
+        return []
+    return [(text, f"Patanjali (tr. Woods) · Yoga Sutra {pada}.{n}")]
+
+
+def fetch_satanic_tenets() -> list[tuple[str, str]]:
+    """The Satanic Temple's seven fundamental tenets (static, published
+    freely at thesatanictemple.com)."""
+    i = random.randrange(len(SATANIC_TENETS))
+    return [(SATANIC_TENETS[i], f"The Satanic Temple · Tenet {_ROMAN[i]}")]
+
+
 # name -> (fetch function, display label for the [source] tag)
 ADAPTERS: dict[str, tuple[callable, str]] = {
     "humanconcepts": (fetch_humanconcepts, "Human Concepts"),
@@ -150,4 +245,8 @@ ADAPTERS: dict[str, tuple[callable, str]] = {
     "tao": (fetch_tao, "Tao Te Ching (Legge)"),
     "bible": (fetch_bible, "Bible (BSB)"),
     "quran": (fetch_quran, "Qur'an (Saheeh Int.)"),
+    "gita": (fetch_gita, "Bhagavad Gita (Sivananda)"),
+    "rigveda": (fetch_rigveda, "Rigveda (Griffith)"),
+    "yogasutra": (fetch_yoga_sutra, "Yoga Sutras (Woods)"),
+    "satanism": (fetch_satanic_tenets, "Satanic Temple"),
 }

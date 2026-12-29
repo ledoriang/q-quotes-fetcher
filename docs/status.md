@@ -20,6 +20,12 @@ of pivotal changes lives in `docs/agent.md`.
 | api.alquran.cloud/v1 (en.sahih) | live | scripture slot (wired in) | 2026-12-29 | curated surah list; whole-surah fetch + random ayah |
 | www.sefaria.org/api/v3 | live (verified) | candidate: Pirkei Avot (Phase 4) | 2026-12-29 | check per-version license (some CC-BY-NC) |
 | cdn.jsdelivr.net gh/fawazahmed0/hadith-api | live (verified) | candidate: hadith (Phase 4, stretch) | 2026-12-29 | transmission-chain filter needed |
+| vedicscriptures.github.io | live | scripture slot (wired in): Gita + Rigveda | 2026-12-29 | Gita uses `siva.et` English (devotional-use license); Rigveda `en` = Griffith, public domain; Upanishads Sanskrit-only |
+| verbaipsa.org/api/v1/sanskrit/yogasutra | live | scripture slot (wired in): Yoga Sutras | 2026-12-29 | Woods 1914 English, Public Domain Mark |
+| thesatanictemple.com (static) | live | scripture slot (wired in): 7 tenets | 2026-12-29 | embedded text, verified against site; no API exists |
+| en.wikiquote.org/wiki/Anton_LaVey | live | LaVey quotes via config authors | 2026-12-29 | Satanic Bible excerpts; same Wikiquote pipeline |
+| mantrilo.com | rejected | — | 2026-12-29 | requires API key |
+| widegita.com | rejected | — | 2026-12-29 | API returned empty fields |
 | stoic-quotes.com | dead | — | 2026-12-29 | `402 DEPLOYMENT_DISABLED` everywhere |
 | api.quotable.io | dead | — | 2026-12-29 | DNS gone |
 | philosophy-quotes-api.glitch.me | dead | — | 2026-12-29 | Glitch platform shut down |

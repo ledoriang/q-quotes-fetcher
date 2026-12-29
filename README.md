@@ -73,7 +73,7 @@ names = ["Seneca the Younger", "Epictetus", ...]
 | stoic.tekloon.net / onestoicquote.com | Daily Stoic feed (always contributes 2 quotes) | English |
 | zenquotes.io | Random quotes API, no key (1 quote) | English |
 | type.fit `/api/quotes` | Static quote dataset (1 quote) | English |
-| Scripture & wisdom (rotating) | Dhammapada, Tao Te Ching, Bible (BSB), Qur'an (Saheeh Int.), cross-tradition quotes from Human Concepts | English (public-domain / free translations) |
+| Scripture & wisdom (rotating) | Dhammapada, Tao Te Ching, Bible (BSB), Qur'an (Saheeh Int.), Bhagavad Gita, Rigveda, Yoga Sutras, Satanic Temple tenets, cross-tradition quotes from Human Concepts | English (public-domain / free translations) |
 
 Each batch reserves 2 quotes from the Stoic feed and 1 from each of
 zenquotes.io and type.fit (best-effort: only fresh, unshown quotes are used),
