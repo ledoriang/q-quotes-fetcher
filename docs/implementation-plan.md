@@ -1,7 +1,7 @@
 # Implementation plan — iteration 2: repetition control & scripture sources
 
-Status: **proposed** (not yet implemented). Branch target: `feature/quote-quality`
-or its successor. Discovery findings this builds on: `docs/discovery.md`.
+Status: **implemented** (Phases 1–3 shipped 2026-12-29; Phase 4 stretch items
+open). Discovery findings this builds on: `docs/discovery.md`.
 
 ## Goal recap
 
@@ -141,13 +141,27 @@ adapters = ["humanconcepts", "dhammapada", "tao", "bible", "quran"]
 | 4 | Pirkei Avot (license-verified) + hadith chain-filter (stretch) | only if license/quality verified |
 | 5 | Docs: README source table, `docs/status.md` statuses, `docs/agent.md` decision entry | docs match shipped behavior |
 
-## Open questions
+## Open questions — resolved 2026-12-29
 
-1. Legacy import timestamp: file-mtime (chosen default) vs `now`?
-2. Should the 180-day cooldown be global only, or per-source overrides
-   (e.g. type.fit's 5-quote corpus might warrant a longer cooldown so its
-   slot stops trying daily)? → propose global first; per-source only if runs
-   show starvation.
-3. Scripture quotes contain "thee/thou" (Müller 1881, KJV-class texts) —
-   acceptable, or prefer modern translations (BSB for Bible, Sujato's CC0
-   Dhammapada via SuttaCentral if we want contemporary English)?
+1. Legacy import timestamp: **file mtime** (user: "it just needs to work").
+2. Cooldown scope: **global 180 days only**; per-source overrides deferred
+   until real runs show starvation.
+3. Archaic English (Müller's Dhammapada, KJV-class register): **accepted**
+   (user: "old english is fine").
+
+## Shipped state (Phases 1–3)
+
+- `history.py`: `History` class — SQLite `data/history.db` (schema in doc
+  above, minus the unused `work` column), `fresh_keys()` cooldown query,
+  one-time JSONL migration (mtime estimate, meta-table marker so `--reset`
+  doesn't re-import), `record()` upserts with `times_shown` bump, `stats()`.
+- `cli.py`: `--cooldown-days`, `--stats`, `--no-scripture`; stoic feed now
+  over-fetches (7 daily + 4 random candidates) so history-filtered slots
+  still fill; fallback quote is recorded too.
+- `scripture.py`: five adapters (humanconcepts, dhammapada, tao, bible,
+  quran) — curated tradition list (no modern self-help), curated Bible books
+  (USFM codes, wisdom/gospel only), curated Qur'an surahs, 25–400 char
+  window, reference-rich author labels (`Psalm 23:4`, `Qur'an 94:1`).
+- Wikiquote: `**` sub-bullets skipped (annotations/sources, never quotes).
+- Rotation: 2 scripture slots drawn from shuffled adapters; per-adapter
+  candidate over-fetch not needed (single random draw per adapter).

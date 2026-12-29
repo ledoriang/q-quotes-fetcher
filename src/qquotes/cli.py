@@ -10,14 +10,14 @@ import textwrap
 import time
 import urllib.error
 
-from . import feeds, wikiquote
+from . import feeds, scripture, wikiquote
 from .config import (
     DEFAULT_CONFIG_PATH,
     REQUEST_DELAY,
     Config,
     METRIC_LABELS,
 )
-from .history import load_history, quote_key, record_history, reset_history
+from .history import History, quote_key
 
 
 class Renderer:
@@ -50,6 +50,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--history", default=None, help="Path to repeat-prevention history file")
     parser.add_argument("--config", default=None, help="Path to config.toml (default: repo config.toml)")
     parser.add_argument("--reset-history", action="store_true", help="Clear the history file and start fresh")
+    parser.add_argument("--stats", action="store_true", help="Print history statistics and exit")
+    parser.add_argument("--cooldown-days", type=int, default=None,
+                        help="Repeats are blocked within this many days (default 180)")
+    parser.add_argument("--no-scripture", action="store_true",
+                        help="Skip the scripture/wisdom source slots")
     args = parser.parse_args(argv)
 
     cfg = Config.load(args.config)
@@ -58,12 +63,25 @@ def main(argv: list[str] | None = None) -> int:
     view = Renderer(cfg.format.margin_left, cfg.format.margin_right)
     lang_codes = [l.strip() for l in args.langs.split(",") if l.strip()]
     en_authors = [a.strip() for a in args.authors.split(",")] if args.authors else cfg.en_authors
+    cooldown = args.cooldown_days if args.cooldown_days is not None else cfg.cooldown_days
 
+    history = History(history_path, cooldown_days=cooldown)
     if args.reset_history:
-        reset_history(history_path)
-        print(f"  [..] history cleared: {history_path}", file=sys.stderr)
+        history.reset()
+        print(f"  [..] history cleared: {history.path}", file=sys.stderr)
+    if args.stats:
+        s = history.stats()
+        print(f"history: {history.path}  entries: {s['total']} "
+              f"(fresh within {s['cooldown_days']}d cooldown: {s['fresh']})")
+        for src, n in s["by_source"]:
+            print(f"  {src}: {n}")
+        if s["next_expiry"]:
+            when = time.strftime("%Y-%m-%d", time.localtime(s["next_expiry"]))
+            print(f"  oldest fresh quote ages out of cooldown: {when}")
+        history.close()
+        return 0
 
-    exclude = set(load_history(history_path))
+    exclude = history.fresh_keys()
     pool: list[dict] = []
 
     def add(text: str, author: str, source: str) -> None:
@@ -106,6 +124,30 @@ def main(argv: list[str] | None = None) -> int:
         add_capped(feeds.fetch_typefit(), "type.fit", tf_want)
         guaranteed += pool[base:]
         print(f"  [ok] type.fit: {len(pool) - base}/{tf_want} reserved", file=sys.stderr)
+
+        # --- Scripture / contemplative-wisdom slots (docs/discovery.md) ---
+        if cfg.scripture.enabled and not args.no_scripture:
+            remaining = count - len(guaranteed)
+            want = min(cfg.scripture.quota, remaining)
+            adapters = [
+                (name, fn, label)
+                for name, (fn, label) in scripture.ADAPTERS.items()
+                if name in cfg.scripture.adapters
+            ]
+            random.shuffle(adapters)
+            for name, fn, label in adapters:
+                if want <= 0:
+                    break
+                try:
+                    cands = fn()
+                except (urllib.error.HTTPError, urllib.error.URLError, OSError, KeyError):
+                    cands = []
+                base = len(pool)
+                added = add_capped(cands, label, 1)
+                guaranteed += pool[base:]
+                want -= added
+                print(f"  [{ 'ok' if added else '--' }] Scripture ({name}): {added}/1", file=sys.stderr)
+                time.sleep(REQUEST_DELAY)
 
         pool = pool[len(guaranteed):]  # keep pool for wikiquote fill only
 
@@ -171,7 +213,7 @@ def main(argv: list[str] | None = None) -> int:
             view.emit()
             view.emit(f"     — {item['author']} [{item['source']}]")
             view.separator("-")
-        record_history(history_path, [(i["text"], i["author"]) for i in final])
+        history.record([(i["text"], i["author"], i["source"]) for i in final])
         return 0
 
     fallback = feeds.fetch_stoic_api()
@@ -182,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         view.emit()
         view.emit(f"   — {author} [Stoic API]")
         view.separator("-")
+        history.record([(text, author, "Stoic API")])
         return 0
 
     print("\nCould not fetch any quotes. Check your network connection.", file=sys.stderr)

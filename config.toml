@@ -5,13 +5,27 @@
 # Default number of quotes per run.
 count = 10
 
-# Repeat-prevention history file. Stored inside the repo (not committed).
-history = "data/history.jsonl"
+# Repeat-prevention history (SQLite, see docs/implementation-plan.md).
+# The old data/history.jsonl is imported once on first run.
+history = "data/history.db"
+
+# Repeats are blocked within this many days; older quotes become eligible
+# again (daily/weekly repeats are therefore impossible).
+cooldown_days = 180
 
 [format]
 # Spaces of breathing room on each side of the terminal output.
 margin_left = 4
 margin_right = 4
+
+[sources.scripture]
+# Scripture & contemplative-wisdom slots between the guaranteed API quotes
+# and the Wikiquote fill (see docs/discovery.md).
+enabled = true
+quota = 2
+# Rotate across these adapters; each contributes at most 1 quote per run.
+# Available: humanconcepts, dhammapada, tao, bible, quran
+adapters = ["humanconcepts", "dhammapada", "tao", "bible", "quran"]
 
 [authors.en]
 # English Wikiquote thinkers (the surname is used to skip "Quotes about X" sections).

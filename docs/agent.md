@@ -6,6 +6,40 @@ go on top; keep each entry to: **what / why / commit**.
 
 ## Decisions
 
+### 2026-12-29 · Iteration 2 shipped: SQLite cooldown + scripture slots (Phases 1–3)
+- Open questions from the plan resolved by user: file-mtime legacy import;
+  global 180-day cooldown; archaic English accepted.
+- **history.py rewritten**: `History` class on SQLite (`data/history.db`,
+  stdlib). `shown(key PK, text, author, source, shown_at, times_shown)`;
+  cooldown query `shown_at >= now-180d` builds the exclude set — repeats are
+  impossible inside the window, allowed after. One-time JSONL migration with
+  file-mtime estimate + meta-table marker (so `--reset-history` doesn't
+  re-import). Upsert bumps `times_shown` instead of appending rows.
+- **cli.py**: `--cooldown-days`, `--stats`, `--no-scripture`; stoic feed
+  over-fetches (7 daily + 4 random candidates) because the cooldown now
+  blocks already-shown candidates — lesson from a run where the daily
+  onestoicquote quotes were consumed, leaving 0/2. Fallback quote recorded
+  (it never was before — latent repeat bug).
+- **scripture.py** (new): 5 keyless adapters from discovery — humanconcepts
+  (curated tradition slugs, excludes self-help; context line preserved),
+  dhammapada, tao (urantia.dev), bible (helloao BSB, USFM codes, curated
+  wisdom/gospel books), quran (alquran.cloud en.sahih, curated surahs).
+  Adapters embed reference in the author label (`Psalm 23:4`,
+  `Qur'an 94:1`); 25–400 char window; rotation draws 2 slots (config
+  `[sources.scripture]`).
+- **Wikiquote `**` sub-bullets skipped**: Emerson's journal citations
+  ("February 12, 1851; cf. …", "Social Aims; sometimes condensed to …")
+  leaked as quotes; sub-bullets are annotations, never standalone quotes.
+- Verified: migration (146 legacy entries), consecutive runs with zero
+  repeats, per-adapter composition lines on stderr, `--stats` output.
+- **Over-fetch lesson**: once the cooldown activates, small candidate pools
+  starve. The stoic feed initially returned exactly 2 candidates and a
+  `count` cap truncated the daily window — after the day's quotes were
+  recorded, slots went 0/2. Fix: the daily window always fetches (14 days)
+  and tekloon tops up (8 draws), never capped below what history may filter.
+  Rule of thumb: candidate pools must be sized for history filtering, not
+  for the quota.
+
 ### 2026-12-29 · Iteration-2 plan: cooldown history + scripture sources (docs/)
 - Wrote `docs/implementation-plan.md`. Two pillars:
   1. **Repetition** moves from flat JSONL to SQLite (`data/history.db`,

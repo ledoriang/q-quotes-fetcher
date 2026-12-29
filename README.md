@@ -73,21 +73,34 @@ names = ["Seneca the Younger", "Epictetus", ...]
 | stoic.tekloon.net / onestoicquote.com | Daily Stoic feed (always contributes 2 quotes) | English |
 | zenquotes.io | Random quotes API, no key (1 quote) | English |
 | type.fit `/api/quotes` | Static quote dataset (1 quote) | English |
+| Scripture & wisdom (rotating) | Dhammapada, Tao Te Ching, Bible (BSB), Qur'an (Saheeh Int.), cross-tradition quotes from Human Concepts | English (public-domain / free translations) |
 
 Each batch reserves 2 quotes from the Stoic feed and 1 from each of
 zenquotes.io and type.fit (best-effort: only fresh, unshown quotes are used),
-then fills the rest of `--count` from the Wikiquote bank.
+then 2 scripture/wisdom slots drawn from a rotating adapter list
+(`[sources.scripture]` in `config.toml`; skip with `--no-scripture`), and
+fills the rest of `--count` from the Wikiquote bank.
 
 Wikiquote pages are parsed section-aware: bullets under *Misattributed*,
 *Disputed*, *Quotes about X* and reference/bibliography sections are skipped,
-as are work-listing citations (essay titles, publication venues, dates).
+as are work-listing citations (essay titles, publication venues, dates) and
+annotation sub-bullets.
 
 ## Repeat prevention
 
-Every printed quote is fingerprinted (normalized lowercase text) and appended to
-`data/history.jsonl` inside the repo (override with `--history PATH`).
-The `data/` directory is gitignored. Selection skips anything already shown, so
-consecutive daily runs avoid repeats.
+Every printed quote is fingerprinted (normalized lowercase text) and stored in
+a local SQLite history, `data/history.db` (override with `--history PATH`;
+the legacy `data/history.jsonl` is imported once on first run).
+Selection skips anything shown within the **cooldown window** — 180 days by
+default (`cooldown_days` in `config.toml`, or `--cooldown-days N`) — so daily
+and weekly repeats are impossible, while anything older becomes eligible
+again.
+
+Inspect the store with:
+
+```sh
+uv run get-passages --stats
+```
 
 ## Layout
 
@@ -95,10 +108,15 @@ consecutive daily runs avoid repeats.
 src/qquotes/
   cli.py        # orchestration + printing
   config.py     # config.toml loading + constants
-  history.py    # repeat-prevention fingerprint store
+  history.py    # SQLite repeat history with cooldown window
   wikiquote.py  # Wikiquote fetch/parse + MyMemory translation
-  feeds.py      # zenquotes / type.fit / stoic fallback
+  feeds.py      # zenquotes / type.fit / stoic feeds
+  scripture.py  # Dhammapada / Tao / Bible / Qur'an / Human Concepts
 ```
 
 Requests are throttled and retried with backoff on HTTP 429 to respect
 Wikiquote's rate limits. All output is English.
+
+Design docs live in `docs/`: source registry (`status.md`), API discovery
+(`discovery.md`), iteration plans (`implementation-plan.md`) and the decision
+log (`agent.md`).

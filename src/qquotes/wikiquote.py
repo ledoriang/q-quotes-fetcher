@@ -141,6 +141,8 @@ def parse_en_quotes(
             continue
         if not line.startswith("*"):
             continue
+        if line.startswith("**"):
+            continue  # sub-bullets are annotations/sources, never quotes
         if SKIP_SECTIONS.search(section):
             continue
         if "{{" in line or "[[File:" in line or META_MARKERS.search(line):

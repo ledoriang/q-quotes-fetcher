@@ -32,12 +32,13 @@ def fetch_typefit() -> list[tuple[str, str]]:
         return []
 
 
-def fetch_stoic_quotes(count: int = 2) -> list[tuple[str, str]]:
+def fetch_stoic_quotes(count: int = 6) -> list[tuple[str, str]]:
     """Classical Stoic quotes ('daily stoic' style feeds).
 
     Primary feed: onestoicquote.com — the day's quote for recent UTC days
     (classical Stoics only, quotes flagged disputed/misattributed skipped).
-    Fallback: stoic.tekloon.net (one random quote per call).
+    Fallback: stoic.tekloon.net (random quotes; repeats in history are
+    filtered by the caller, so this over-fetches on purpose).
     """
     out: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -51,9 +52,7 @@ def fetch_stoic_quotes(count: int = 2) -> list[tuple[str, str]]:
     import datetime
 
     today = datetime.date.today()
-    for days_back in range(7):
-        if len(out) >= count:
-            break
+    for days_back in range(14):
         day = (today - datetime.timedelta(days=days_back)).isoformat()
         try:
             item = _get_json(
@@ -65,7 +64,7 @@ def fetch_stoic_quotes(count: int = 2) -> list[tuple[str, str]]:
         if status in ("disputed", "misattributed"):
             continue
         remember(item.get("quote"), item.get("author"))
-    for _ in range(count * 2):
+    for _ in range(8):
         if len(out) >= count:
             break
         try:

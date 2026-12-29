@@ -52,12 +52,31 @@ class Format:
 
 
 @dataclass
+class Scripture:
+    """Scripture / contemplative-wisdom source slots (see docs/discovery.md)."""
+
+    enabled: bool = True
+    quota: int = 2
+    adapters: list[str] = field(
+        default_factory=lambda: [
+            "humanconcepts",
+            "dhammapada",
+            "tao",
+            "bible",
+            "quran",
+        ]
+    )
+
+
+@dataclass
 class Config:
     count: int = 10
+    cooldown_days: int = 180
     history_path: Path = DEFAULT_HISTORY_PATH
     en_authors: list[str] = field(default_factory=list)
     asian_authors: dict[str, tuple[str, str]] = field(default_factory=dict)
     format: Format = field(default_factory=Format)
+    scripture: Scripture = field(default_factory=Scripture)
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> "Config":
@@ -84,8 +103,17 @@ class Config:
             if lang:
                 asian[title] = (lang, name)
 
+        script = data.get("sources", {}).get("scripture", {})
+        scripture = Scripture(
+            enabled=bool(script.get("enabled", True)),
+            quota=int(script.get("quota", 2)),
+            adapters=[str(a) for a in script.get("adapters", [])]
+            or Scripture().adapters,
+        )
+
         return cls(
             count=int(quotes.get("count", 10)),
+            cooldown_days=int(quotes.get("cooldown_days", 180)),
             history_path=history,
             en_authors=[str(n) for n in en_names],
             asian_authors=asian or DEFAULT_ASIAN_AUTHORS,
@@ -93,4 +121,5 @@ class Config:
                 margin_left=int(fmt.get("margin_left", 4)),
                 margin_right=int(fmt.get("margin_right", 4)),
             ),
+            scripture=scripture,
         )
