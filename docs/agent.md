@@ -6,6 +6,24 @@ go on top; keep each entry to: **what / why / commit**.
 
 ## Decisions
 
+### 2026-12-29 · Iteration-2 plan: cooldown history + scripture sources (docs/)
+- Wrote `docs/implementation-plan.md`. Two pillars:
+  1. **Repetition** moves from flat JSONL to SQLite (`data/history.db`,
+     stdlib) with a `shown_at` timestamp per row and a **180-day cooldown**
+     window — repeats allowed only after the window, daily/weekly repeats
+     structurally impossible. One-time JSONL migration using file mtime as
+     the legacy timestamp estimate. `--stats` for per-source counts.
+  2. **Sources** from discovery get a `scripture.py` module mirroring
+     `feeds.py`: humanconcepts + dhammapada + tao first (Phase 2), Bible +
+     Qur'an with curated randomization (Phase 3), Pirkei Avot/hadith as
+     license/quality-gated stretch (Phase 4). Batch gains N configurable
+     scripture slots (default 2) between the guaranteed API slots and the
+     Wikiquote fill.
+- Decision: **plan-only commit**; implementation to follow in phases, each
+  with its own verification checklist (see doc). Open questions recorded
+  (legacy import timestamp, per-source cooldowns, archaic-vs-modern English).
+- Not yet implemented — nothing in `src/` changes in this entry.
+
 ### 2026-12-29 · Discovery phase: religion/psychology sources (docs/)
 - Ran a web + curl discovery pass for keyless scripture/wisdom APIs; results
   in `docs/discovery.md`, registry in `docs/status.md`.
